@@ -1,0 +1,111 @@
+import streamlit as st
+import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor
+import matplotlib.pyplot as plt
+
+# --- 1. قاموس اللغات (Translations) ---
+languages = {
+    'العربية': {
+        'title': "🔬 مختبر الذكاء الاصطناعي لهندسة المعادن",
+        'desc': "هذا التطبيق يتوقع قوة الخضوع بناءً على العناصر الكيميائية.",
+        'sidebar_header': "📥 أدخل نسب العناصر (%)",
+        'carbon': "الكربون (C)",
+        'manganese': "المنجنيز (Mn)",
+        'silicon': "السيليكون (Si)",
+        'chromium': "الكروم (Cr)",
+        'nickel': "النيكل (Ni)",
+        'molybdenum': "الموليبدينوم (Mo)",
+        'vanadium': "الفاناديوم (V)",
+        'nitrogen': "النيتروجين (N)",
+        'selected_alloy': "🧪 التركيبة المختارة",
+        'prediction_res': "🎯 قوة الخضوع المتوقعة:",
+        'importance': "📊 تأثير العناصر (أهمية الميزات)",
+        'note': "💡 ملاحظة هندسية: هذا النموذج مبني على بيانات تاريخية."
+    },
+    'English': {
+        'title': "🔬 AI Metallurgy Lab",
+        'desc': "This app predicts Yield Strength based on chemical composition.",
+        'sidebar_header': "📥 Input Chemical Elements (%)",
+        'carbon': "Carbon (C)",
+        'manganese': "Manganese (Mn)",
+        'silicon': "Silicon (Si)",
+        'chromium': "Chromium (Cr)",
+        'nickel': "Nickel (Ni)",
+        'molybdenum': "Molybdenum (Mo)",
+        'vanadium': "Vanadium (V)",
+        'nitrogen': "Nitrogen (N)",
+        'selected_alloy': "🧪 Selected Composition",
+        'prediction_res': "🎯 Predicted Yield Strength:",
+        'importance': "📊 Feature Importance",
+        'note': "💡 Engineering Note: This model is based on historical data."
+    },
+    'Türkçe': {
+        'title': "🔬 Yapay Zeka Metalurji Laboratuvarı",
+        'desc': "Bu uygulama kimyasal bileşime göre akma dayanımını tahmin eder.",
+        'sidebar_header': "📥 Kimyasal Element Girişi (%)",
+        'carbon': "Karbon (C)",
+        'manganese': "Manganez (Mn)",
+        'silicon': "Silisyum (Si)",
+        'chromium': "Krom (Cr)",
+        'nickel': "Nikel (Ni)",
+        'molybdenum': "Molibden (Mo)",
+        'vanadium': "Vanadyum (V)",
+        'nitrogen': "Azot (N)",
+        'selected_alloy': "🧪 Seçilen Bileşim",
+        'prediction_res': "🎯 Tahmini Akma Dayanımı:",
+        'importance': "📊 Elementlerin Etkisi",
+        'note': "💡 Mühendislik Notu: Bu model geçmiş verilere dayanmaktadır."
+    }
+}
+
+# --- 2. اختيار اللغة ---
+st.sidebar.selectbox("🌐 Choose Language / اختر اللغة / Dil Seçin", ['English', 'العربية', 'Türkçe'], key='lang')
+L = languages[st.session_state.lang]
+
+# --- 3. إعداد الصفحة والعنوان ---
+st.title(L['title'])
+st.write(L['desc'])
+
+# --- 4. تدريب النموذج (بيانات حقيقية) ---
+@st.cache_data
+def train_data():
+    url = "https://raw.githubusercontent.com/stasmishenin/Steel-Strength-Prediction/master/Steel_strength.csv"
+    df = pd.read_csv(url)
+    features = ['c', 'mn', 'si', 'cr', 'ni', 'mo', 'v', 'n']
+    target = 'yield strength'
+    model = GradientBoostingRegressor(n_estimators=100, random_state=42)
+    model.fit(df[features], df[target])
+    return model, features
+
+model, feat_names = train_data()
+
+# --- 5. المدخلات في الشريط الجانبي ---
+st.sidebar.header(L['sidebar_header'])
+c = st.sidebar.slider(L['carbon'], 0.0, 1.0, 0.2)
+mn = st.sidebar.slider(L['manganese'], 0.0, 2.0, 1.0)
+si = st.sidebar.slider(L['silicon'], 0.0, 1.0, 0.3)
+cr = st.sidebar.slider(L['chromium'], 0.0, 5.0, 0.5)
+ni = st.sidebar.slider(L['nickel'], 0.0, 5.0, 0.1)
+mo = st.sidebar.slider(L['molybdenum'], 0.0, 1.0, 0.2)
+v = st.sidebar.slider(L['vanadium'], 0.0, 0.2, 0.05)
+n = st.sidebar.slider(L['nitrogen'], 0.0, 0.02, 0.005, format="%.4f")
+
+# --- 6. عرض النتائج والتنبؤ ---
+input_df = pd.DataFrame([[c, mn, si, cr, ni, mo, v, n]], columns=feat_names)
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.subheader(L['selected_alloy'])
+    st.write(input_df)
+    pred = model.predict(input_df)[0]
+    st.success(f"{L['prediction_res']} {pred:.2f} MPa")
+
+with col2:
+    st.subheader(L['importance'])
+    importance = pd.Series(model.feature_importances_, index=feat_names).sort_values()
+    fig, ax = plt.subplots()
+    importance.plot(kind='barh', ax=ax)
+    st.pyplot(fig)
+
+st.info(L['note'])
